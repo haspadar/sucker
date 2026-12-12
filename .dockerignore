@@ -2,6 +2,11 @@
 !Dockerfile
 !go.mod
 !go.sum
-!*.go
-*_test.go
-!defaults.json
+!cmd/
+!cmd/hobot/
+!cmd/hobot/main.go
+!internal/
+!internal/**/
+!internal/**/*.go
+!internal/hobot/defaults.json
+**/*_test.go

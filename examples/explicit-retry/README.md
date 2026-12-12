@@ -3,7 +3,7 @@
 Start a native local Hobot server from the repository root:
 
 ```sh
-go run . serve
+go run ./cmd/hobot serve
 ```
 
 In another terminal, run each self-checking example:
@@ -28,7 +28,7 @@ Both examples use attempts 2, backoff_ms 100, overall_timeout_ms 5000 and attemp
 Run deterministic HTTP/Chromium regressions locally:
 
 ```sh
-HOBOT_REQUIRE_CHROME=1 go test -race -shuffle=on -count=1 -run 'TestExplicit|TestBrowserExplicit' .
+HOBOT_REQUIRE_CHROME=1 go test -race -shuffle=on -count=1 -run 'TestExplicit|TestBrowserExplicit' ./internal/hobot
 ```
 
 Chromium may transparently retry a GET when a socket closes inside one navigation. The transport regression uses Fetch.failRequest on a loopback URL to inject one terminal CDP error per Navigate; it counts navigation commands independently of HTTP requests. Step execution is always counted separately

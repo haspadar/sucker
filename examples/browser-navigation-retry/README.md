@@ -25,5 +25,5 @@ replay; explicitly selected 429 uses the existing bounded Retry-After rules.
 Run the local Chromium regressions with:
 
 ```sh
-HOBOT_REQUIRE_CHROME=1 go test -run 'TestBrowser.*Policy|TestBrowserInitialNavigationPolicy' .
+HOBOT_REQUIRE_CHROME=1 go test -run 'TestBrowser.*Policy|TestBrowserInitialNavigationPolicy' ./internal/hobot
 ```

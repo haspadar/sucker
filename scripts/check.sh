@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 
 # Удаляем предыдущий отчёт, чтобы отказ не оставлял видимость свежего покрытия
 rm -rf .coverage
+go run -mod=readonly ./cmd/check-go-layout
 "$GOLANGCI_LINT" config verify
 
 unformatted=$(
@@ -24,7 +25,7 @@ fi
 
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
-go build -mod=readonly -o "$build/hobot" .
+go build -mod=readonly -o "$build/hobot" ./cmd/hobot
 
 "$GOLANGCI_LINT" run ./...
 mkdir -p .coverage

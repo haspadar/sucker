@@ -4,7 +4,7 @@ Run a native local Hobot server from the repository root, then run the fixture i
 another terminal. Go and Chrome/Chromium are required
 
 ```sh
-go run . serve --addr 127.0.0.1:3030
+go run ./cmd/hobot serve --addr 127.0.0.1:3030
 ```
 
 ```sh
@@ -37,5 +37,5 @@ it in the exported Operation. Diagnose does not permit retry policies
 Run local regressions, including final-document attribution and no scenario replay
 
 ```sh
-HOBOT_REQUIRE_CHROME=1 go test -run 'TestBrowserReadiness|TestReadinessWatcher|TestBrowserReportsTheDocumentAfterNavigation|TestBrowserPolicyNeverReplaysAfterNavigation|TestBrowserPolicyRepeatsDocumentWithFragment' .
+HOBOT_REQUIRE_CHROME=1 go test -run 'TestBrowserReadiness|TestReadinessWatcher|TestBrowserReportsTheDocumentAfterNavigation|TestBrowserPolicyNeverReplaysAfterNavigation|TestBrowserPolicyRepeatsDocumentWithFragment' ./internal/hobot
 ```
