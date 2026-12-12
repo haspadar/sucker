@@ -72,9 +72,11 @@ func diagnoseCommand(args []string, out, stderr io.Writer) error {
 	}
 	browser := newDiagnosticBrowserFetcher("")
 	defer browser.Close()
+	fingerprints := newFingerprintPool()
+	defer fingerprints.close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	run := diagnosticRun{routes: routes, browser: browser, solver: *solver, budget: c.Diagnose.Budget.Duration, attempts: c.Diagnose.MaxAttempts}
+	run := diagnosticRun{routes: routes, browser: browser, solver: *solver, budget: c.Diagnose.Budget.Duration, attempts: c.Diagnose.MaxAttempts, fingerprints: fingerprints}
 	report := run.execute(ctx, cases)
 	if err := writeDiagnosticReport(out, report, *jsonOutput); err != nil {
 		return err

@@ -136,6 +136,7 @@ Send one JSON document with `Content-Type: application/json` to `POST /fetch`. U
 | `result` | One result: `html` (default), visible `text`, or a captured `response_body` |
 | `results` | Named selections. Plain mode supports `json_value`; browser mode also supports HTML, text and captured bodies |
 | `proxy` | Optional name of a configured proxy or rotating pool for the whole operation |
+| `tls_fingerprint` | Optional browser profile name from the tls-client catalog (e.g. `chrome_154`, `firefox_148`, `safari_27_2`) that emulates that browser's TLS ClientHello (JA3/JA4) and HTTP/2 fingerprint for plain mode |
 | `body_encoding` | Optional `base64` for a single-result plain operation; encodes the final response bytes in `body` and adds the same field to the response |
 | `timeout_ms` | Operation timeout in milliseconds; uses the effective request default (shipped 10000) and accepts 1–300000 |
 | `idle_timeout_ms` | Plain upstream inactivity limit in milliseconds; integer 0–300000, zero disables it; omission/null uses the effective plain default (shipped zero) |
@@ -241,6 +242,31 @@ Zero or omission leaves the global limit unset. Set `browser_concurrency` or
 `--browser-concurrency N` to run multiple isolated Chromium contexts in one
 process. The flag overrides the file, and the default is one. A full limit
 returns HTTP 503.
+
+### Browser TLS fingerprint
+
+A plain operation can make its TLS handshake and HTTP/2 frames look like a real
+browser by setting `tls_fingerprint` to a profile from the tls-client catalog
+(for example `chrome_154`, `firefox_148`, `safari_27_2`):
+
+```json
+{"request":{"url":"https://example.com"},"tls_fingerprint":"chrome_154"}
+```
+
+Omission or an empty string keeps Go's default transport. The profile changes
+only the wire layer — the TLS ClientHello (JA3/JA4) and the HTTP/2 SETTINGS,
+WINDOW_UPDATE and pseudo-header order — while cookie handling, redirects,
+retries, size limits and JSON extraction stay unchanged. It cannot be combined
+with `cloudflare: true` or `retry_policy.read_only_post`, and is rejected in
+browser mode. Unknown names return HTTP 400.
+
+The fingerprint does not inject a browser User-Agent or other headers: the
+caller still supplies the headers that match the profile, as with the default
+plain transport. A browser TLS fingerprint sent together with Go's default
+User-Agent is a contradiction some protections detect, so always pair the
+profile with a matching User-Agent. Diagnose can place a fingerprinted plain
+case before a browser case to see whether a source that only checks TLS/HTTP/2
+fingerprints is served without launching Chromium.
 
 ### Host limits and temporary failures
 

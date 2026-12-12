@@ -21,6 +21,11 @@ type FetchHandler struct {
 	browserProxies map[string]Fetcher
 	pools          map[string]*proxyPool
 	slots          chan struct{}
+
+	routes       proxyRoutes
+	policy       *hostPolicy
+	base64Limit  int
+	fingerprints *fingerprintPool
 }
 
 func (h *FetchHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -91,32 +96,42 @@ func (h *FetchHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *FetchHandler) operationFetcher(operation Operation) (Fetcher, error) {
-	if operation.Proxy == "" {
+	if operation.Proxy == "" && operation.TLSFingerprint == "" {
 		if operation.Mode == "browser" {
 			return h.Browser, nil
 		}
 		return h.Plain, nil
 	}
-	for _, request := range operation.Requests {
-		if request.Cloudflare {
-			return nil, errors.New("proxy routing cannot be combined with cloudflare")
-		}
-	}
 	name := operation.Proxy
-	if pool := h.pools[name]; pool != nil {
-		if operation.Mode == "browser" && !pool.browserCompatible {
-			return nil, errors.New("browser proxy pool contains an endpoint with URL credentials")
+	if operation.Proxy != "" {
+		for _, request := range operation.Requests {
+			if request.Cloudflare {
+				return nil, errors.New("proxy routing cannot be combined with cloudflare")
+			}
 		}
-		name = pool.choose()
-	}
-	if h.proxies[name] == nil {
-		return nil, errors.New("unknown proxy or pool")
+		if pool := h.pools[name]; pool != nil {
+			if operation.Mode == "browser" && !pool.browserCompatible {
+				return nil, errors.New("browser proxy pool contains an endpoint with URL credentials")
+			}
+			name = pool.choose()
+		}
+		if h.proxies[name] == nil {
+			return nil, errors.New("unknown proxy or pool")
+		}
 	}
 	if operation.Mode == "browser" {
 		if fetcher := h.browserProxies[name]; fetcher != nil {
 			return fetcher, nil
 		}
 		return nil, errors.New("browser proxy does not support URL credentials")
+	}
+	if operation.TLSFingerprint != "" {
+		transport, err := h.fingerprints.transport(operation.TLSFingerprint, h.routes.endpoints[name])
+		if err != nil {
+			return nil, err
+		}
+		fingerprint := &PlainFetcher{Transport: transport, Base64Limit: h.base64Limit}
+		return hostLimitedFetcher{next: retryFetcher{next: fingerprint}, policy: h.policy, route: name}, nil
 	}
 	return h.proxies[name], nil
 }
@@ -205,6 +220,8 @@ func serve(ctx context.Context, address string, solver solverConfig, headed, all
 	defer browser.Close()
 
 	policy := &hostPolicy{hosts: make(map[string]*hostState), concurrency: hostConcurrency}
+	fingerprints := newFingerprintPool()
+	defer fingerprints.close()
 	plainHTTP := &PlainFetcher{Transport: transport, Base64Limit: plainBase64Limit}
 	inner := Fetcher(plainHTTP)
 	if solver.baseURL != "" {
@@ -213,9 +230,13 @@ func serve(ctx context.Context, address string, solver solverConfig, headed, all
 	}
 	plain := hostLimitedFetcher{next: retryFetcher{next: inner}, policy: policy}
 	handler := &FetchHandler{
-		Plain:    plain,
-		defaults: config.requestDefaults,
-		Browser:  hostLimitedFetcher{next: browser, policy: policy},
+		Plain:        plain,
+		defaults:     config.requestDefaults,
+		Browser:      hostLimitedFetcher{next: browser, policy: policy},
+		routes:       routes,
+		policy:       policy,
+		base64Limit:  plainBase64Limit,
+		fingerprints: fingerprints,
 	}
 	handler.pools = routes.pools
 	handler.proxies = make(map[string]Fetcher, len(routes.endpoints))
