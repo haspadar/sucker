@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"syscall"
+	"time"
 )
 
 func diagnoseCommand(args []string, out, stderr io.Writer) error {
@@ -21,6 +22,8 @@ func diagnoseCommand(args []string, out, stderr io.Writer) error {
 	options := addConfigurationFlags(flags)
 	addRequestFlags(flags, &c)
 	planPath := flags.String("plan", "", "JSON с явным списком cases для одного разрешённого URL")
+	discoverURL := flags.String("url", "", "один URL для автоматического подбора способа (взаимоисключающий с --plan)")
+	contains := flags.String("contains", "", "признак настоящей страницы: текст, который должен быть в теле")
 
 	flags.DurationVar(&c.Diagnose.Budget.Duration, "budget", c.Diagnose.Budget.Duration, "общий бюджет, от 1ms до 30m")
 	flags.IntVar(&c.Diagnose.MaxAttempts, "max-attempts", c.Diagnose.MaxAttempts, "максимум случаев, 1..16; одна попытка на случай")
@@ -40,8 +43,20 @@ func diagnoseCommand(args []string, out, stderr io.Writer) error {
 	if options.print {
 		return printConfiguration(out, c)
 	}
-	if flags.NArg() != 0 || *planPath == "" {
-		return errors.New("укажите --plan; справка: hobot diagnose --help")
+	if flags.NArg() != 0 || (*planPath == "" && *discoverURL == "") {
+		return errors.New("укажите --plan или --url; справка: hobot diagnose --help")
+	}
+	if *planPath != "" && *discoverURL != "" {
+		return errors.New("--plan и --url взаимоисключающие")
+	}
+	if *discoverURL != "" {
+		if !validURL(*discoverURL) {
+			return errors.New("--url требует http(s) адрес")
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		solverConfig := solverConfig{baseURL: *solver, timeout: c.Serve.SolverTimeout.Duration, attempts: c.Serve.SolverAttempts, backoff: c.Serve.SolverBackoff.Duration}
+		return discoverFetchMethod(ctx, *discoverURL, *contains, solverConfig, time.Duration(c.RequestDefaults.TimeoutMS)*time.Millisecond, out)
 	}
 	if (*selected == "") != (*output == "") {
 		return errors.New("--select и --output задаются вместе")
