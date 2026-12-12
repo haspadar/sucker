@@ -39,11 +39,12 @@ type diagnosticResult struct {
 	CheckReason        string          `json:"check_reason,omitempty"`
 }
 type diagnosticRun struct {
-	routes   proxyRoutes
-	browser  *BrowserFetcher
-	solver   string
-	budget   time.Duration
-	attempts int
+	routes       proxyRoutes
+	browser      *BrowserFetcher
+	solver       string
+	budget       time.Duration
+	attempts     int
+	fingerprints *fingerprintPool
 }
 
 func (r diagnosticRun) execute(ctx context.Context, cases []diagnosticCase) diagnosticReport {
@@ -94,7 +95,11 @@ func (r diagnosticRun) executeCase(parent context.Context, c diagnosticCase) (di
 	}
 	switch c.Transport {
 	case "plain":
-		item.Defaults = "net/http: штатная проверка TLS, стандартные headers/UA; proxy окружения отключён"
+		if o.TLSFingerprint != "" {
+			item.Defaults = fmt.Sprintf("tls-client: отпечаток TLS/HTTP2 профиля %s; штатная проверка TLS, headers/UA из сценария", o.TLSFingerprint)
+		} else {
+			item.Defaults = "net/http: штатная проверка TLS, стандартные headers/UA; proxy окружения отключён"
+		}
 	case "browser":
 		item.Defaults = "Chromium: штатная проверка TLS, стандартные headers/UA; только GET/HEAD"
 	case "curl":
@@ -177,6 +182,12 @@ func (r diagnosticRun) fetch(ctx context.Context, c diagnosticCase, trace *diagn
 	var next http.RoundTripper = transport
 	if c.Transport == "curl" {
 		next = diagnosticCurlTransport{proxy: r.routes.endpoints[o.Proxy]}
+	} else if o.TLSFingerprint != "" {
+		fingerprint, err := r.fingerprints.transport(o.TLSFingerprint, r.routes.endpoints[o.Proxy])
+		if err != nil {
+			return Result{}, err
+		}
+		next = fingerprint
 	}
 	return (&PlainFetcher{Transport: diagnosticTransport{next: next, trace: trace}}).Fetch(ctx, o)
 }

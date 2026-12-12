@@ -31,7 +31,7 @@ func diagnosticCases(t *testing.T, raw string, routes proxyRoutes) []diagnosticC
 }
 func diagnosticTestRun(t *testing.T, routes proxyRoutes) diagnosticRun {
 	t.Helper()
-	return diagnosticRun{routes: routes, budget: 10 * time.Second, attempts: 8}
+	return diagnosticRun{routes: routes, budget: 10 * time.Second, attempts: 8, fingerprints: newFingerprintPool()}
 }
 func TestDiagnoseRefusalStopsEveryVariant(t *testing.T) {
 	for _, fixture := range []struct {

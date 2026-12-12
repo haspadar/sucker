@@ -177,6 +177,9 @@ func (p diagnosticPlan) prepareCase(c diagnosticCase, routes proxyRoutes, defaul
 	default:
 		return c, errors.New("неизвестный transport: plain, browser, curl или flaresolverr")
 	}
+	if o.TLSFingerprint != "" && c.Transport != "plain" {
+		return c, errors.New("tls_fingerprint применяется только к транспорту plain")
+	}
 	if c.Check.Status < 200 || c.Check.Status > 599 || c.Check.MinBytes < 0 {
 		return c, errors.New("check требует status 200..599 и неотрицательный min_bytes")
 	}

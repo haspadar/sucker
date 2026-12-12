@@ -29,6 +29,7 @@ type Operation struct {
 	idleTimeoutSet   bool
 	Retry            optionalBool     `json:"retry,omitzero"`
 	Proxy            string           `json:"proxy,omitempty"`
+	TLSFingerprint   string           `json:"tls_fingerprint,omitempty"`
 	Mode             string           `json:"mode"`
 	WaitUntil        string           `json:"wait_until,omitempty"`
 	BodyEncoding     string           `json:"body_encoding,omitempty"`
@@ -137,6 +138,9 @@ func (o *Operation) validate() error {
 	if o.Mode == "" {
 		o.Mode = "plain"
 	}
+	if o.TLSFingerprint != "" && o.Mode != "plain" {
+		return fmt.Errorf("tls_fingerprint requires plain mode")
+	}
 	if o.WaitUntil != "" && (o.Mode != "browser" || (o.WaitUntil != "load" && o.WaitUntil != "domcontentloaded")) {
 		return fmt.Errorf("wait_until requires browser mode and load or domcontentloaded")
 	}
@@ -182,6 +186,19 @@ func (o *Operation) validate() error {
 	}
 	switch o.Mode {
 	case "plain":
+		if o.TLSFingerprint != "" {
+			if !validTLSFingerprint(o.TLSFingerprint) {
+				return fmt.Errorf("unknown tls_fingerprint")
+			}
+			if o.RetryPolicy != nil && o.RetryPolicy.ReadOnlyPost {
+				return fmt.Errorf("tls_fingerprint cannot be combined with read_only_post")
+			}
+			for i := range o.Requests {
+				if o.Requests[i].Cloudflare {
+					return fmt.Errorf("tls_fingerprint cannot be combined with cloudflare")
+				}
+			}
+		}
 		if len(o.Steps) > 0 || (o.Result != nil && *o.Result != (ResultSelection{})) {
 			return fmt.Errorf("plain does not accept steps or result")
 		}
