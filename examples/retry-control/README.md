@@ -14,7 +14,7 @@ An upstream 503 returns API HTTP 200 with `status: 503`, upstream headers and th
 Exercise delayed local HTTP 503 fixtures (one attempt with false, two with omission/true) and validation:
 
 ```sh
-go test -count=1 -run 'TestPlainRetryOptionDelayed503|TestRetryOption' .
+go test -count=1 -run 'TestPlainRetryOptionDelayed503|TestRetryOption' ./internal/hobot
 ```
 
 To let Hobot own multiple attempts, use the [bounded policy example](../retry-policy/)
