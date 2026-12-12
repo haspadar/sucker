@@ -24,7 +24,7 @@ func discoverySucceeded(result Result, err error, contains string) bool {
 	if err != nil {
 		return false
 	}
-	if result.Status == http.StatusUnauthorized || result.Status == http.StatusForbidden {
+	if result.Status < 200 || result.Status >= 300 {
 		return false
 	}
 	if strings.EqualFold(strings.TrimSpace(result.Headers.Get("Cf-Mitigated")), "challenge") {
