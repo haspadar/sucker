@@ -17,10 +17,9 @@ import (
 
 func TestTLSFingerprintValidation(t *testing.T) {
 	invalid := map[string]string{
-		"unknown profile":     `{"request":{"url":"http://127.0.0.1/"},"tls_fingerprint":"not_a_browser"}`,
-		"browser mode":        `{"mode":"browser","request":{"url":"http://127.0.0.1/"},"tls_fingerprint":"chrome_154"}`,
-		"cloudflare combined": `{"request":{"url":"http://127.0.0.1/","cloudflare":true},"tls_fingerprint":"chrome_154"}`,
-		"read_only_post":      `{"request":{"method":"POST","url":"http://127.0.0.1/","body":{"query":"pear"}},"tls_fingerprint":"chrome_154","retry_policy":{"attempts":3,"backoff_ms":100,"read_only_post":true}}`,
+		"unknown profile": `{"request":{"url":"http://127.0.0.1/"},"tls_fingerprint":"not_a_browser"}`,
+		"browser mode":    `{"mode":"browser","request":{"url":"http://127.0.0.1/"},"tls_fingerprint":"chrome_154"}`,
+		"read_only_post":  `{"request":{"method":"POST","url":"http://127.0.0.1/","body":{"query":"pear"}},"tls_fingerprint":"chrome_154","retry_policy":{"attempts":3,"backoff_ms":100,"read_only_post":true}}`,
 	}
 	for name, payload := range invalid {
 		t.Run(name, func(t *testing.T) {
@@ -37,6 +36,45 @@ func TestTLSFingerprintValidation(t *testing.T) {
 	}
 	if operation.TLSFingerprint != "chrome_154" {
 		t.Fatalf("fingerprint not preserved: %q", operation.TLSFingerprint)
+	}
+	cloudflared, err := decodeOperation(strings.NewReader(`{"request":{"url":"https://example.com/","cloudflare":true},"tls_fingerprint":"chrome_154"}`))
+	if err != nil {
+		t.Fatalf("fingerprint with cloudflare rejected: %v", err)
+	}
+	if !cloudflared.Requests[0].Cloudflare {
+		t.Fatalf("cloudflare flag not preserved")
+	}
+}
+
+func TestFingerprintWithCloudflareAppliesPass(t *testing.T) {
+	var gotCookie, gotUA string
+	donor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotCookie = r.Header.Get("Cookie")
+		gotUA = r.UserAgent()
+		_, _ = io.WriteString(w, "ok")
+	}))
+	defer donor.Close()
+
+	solver := &countingSolver{pass: Pass{Cookie: "cf_clearance=abc", UserAgent: "browser-ua"}}
+	pool := newFingerprintPool()
+	defer pool.close()
+	handler := &FetchHandler{
+		Plain:        &PlainFetcher{},
+		policy:       &hostPolicy{hosts: make(map[string]*hostState)},
+		fingerprints: pool,
+		solver:       newCachedPass(solver),
+		routes:       proxyRoutes{endpoints: map[string]*url.URL{}},
+	}
+
+	result := decodeResult(t, postOperation(t, handler, `{"request":{"url":"`+donor.URL+`","cloudflare":true},"tls_fingerprint":"chrome_154"}`))
+	if result.Status != http.StatusOK {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+	if gotCookie != "cf_clearance=abc" || gotUA != "browser-ua" {
+		t.Fatalf("pass not applied: cookie=%q ua=%q", gotCookie, gotUA)
+	}
+	if solver.calls != 1 {
+		t.Fatalf("solver calls=%d want=1", solver.calls)
 	}
 }
 

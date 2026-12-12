@@ -26,6 +26,7 @@ type FetchHandler struct {
 	policy       *hostPolicy
 	base64Limit  int
 	fingerprints *fingerprintPool
+	solver       *cachedPass
 }
 
 func (h *FetchHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -131,7 +132,11 @@ func (h *FetchHandler) operationFetcher(operation Operation) (Fetcher, error) {
 			return nil, err
 		}
 		fingerprint := &PlainFetcher{Transport: transport, Base64Limit: h.base64Limit}
-		return hostLimitedFetcher{next: retryFetcher{next: fingerprint}, policy: h.policy, route: name}, nil
+		inner := Fetcher(fingerprint)
+		if h.solver != nil {
+			inner = &cloudflaredFetcher{solver: h.solver, next: fingerprint}
+		}
+		return hostLimitedFetcher{next: retryFetcher{next: inner}, policy: h.policy, route: name}, nil
 	}
 	return h.proxies[name], nil
 }
@@ -224,9 +229,11 @@ func serve(ctx context.Context, address string, solver solverConfig, headed, all
 	defer fingerprints.close()
 	plainHTTP := &PlainFetcher{Transport: transport, Base64Limit: plainBase64Limit}
 	inner := Fetcher(plainHTTP)
+	var pass *cachedPass
 	if solver.baseURL != "" {
 		solverImpl := newFlareSolverr(solver.baseURL, solver.timeout)
-		inner = &cloudflaredFetcher{solver: newCachedPass(newRetryingSolver(solverImpl, solver.attempts, solver.backoff)), next: plainHTTP}
+		pass = newCachedPass(newRetryingSolver(solverImpl, solver.attempts, solver.backoff))
+		inner = &cloudflaredFetcher{solver: pass, next: plainHTTP}
 	}
 	plain := hostLimitedFetcher{next: retryFetcher{next: inner}, policy: policy}
 	handler := &FetchHandler{
@@ -237,6 +244,7 @@ func serve(ctx context.Context, address string, solver solverConfig, headed, all
 		policy:       policy,
 		base64Limit:  plainBase64Limit,
 		fingerprints: fingerprints,
+		solver:       pass,
 	}
 	handler.pools = routes.pools
 	handler.proxies = make(map[string]Fetcher, len(routes.endpoints))

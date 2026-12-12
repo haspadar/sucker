@@ -256,17 +256,21 @@ browser by setting `tls_fingerprint` to a profile from the tls-client catalog
 Omission or an empty string keeps Go's default transport. The profile changes
 only the wire layer — the TLS ClientHello (JA3/JA4) and the HTTP/2 SETTINGS,
 WINDOW_UPDATE and pseudo-header order — while cookie handling, redirects,
-retries, size limits and JSON extraction stay unchanged. It cannot be combined
-with `cloudflare: true` or `retry_policy.read_only_post`, and is rejected in
-browser mode. Unknown names return HTTP 400.
+retries, size limits and JSON extraction stay unchanged. It can be combined
+with `cloudflare: true` to earn a FlareSolverr pass and fetch behind Cloudflare
+with the browser fingerprint; it cannot be combined with
+`retry_policy.read_only_post`, and is rejected in browser mode. Unknown names
+return HTTP 400.
 
 The fingerprint does not inject a browser User-Agent or other headers: the
-caller still supplies the headers that match the profile, as with the default
-plain transport. A browser TLS fingerprint sent together with Go's default
-User-Agent is a contradiction some protections detect, so always pair the
-profile with a matching User-Agent. Diagnose can place a fingerprinted plain
-case before a browser case to see whether a source that only checks TLS/HTTP/2
-fingerprints is served without launching Chromium.
+caller supplies the headers that match the profile, as with the default plain
+transport. A browser TLS fingerprint sent together with Go's default User-Agent
+is a contradiction some protections detect, so always pair the profile with a
+matching User-Agent. With `cloudflare: true` the User-Agent comes from the
+FlareSolverr pass instead of the caller, so the profile should match the
+solver's browser (Chrome). Diagnose can place a fingerprinted plain case before
+a browser case to see whether a source that only checks TLS/HTTP/2 fingerprints
+is served without launching Chromium.
 
 ### Host limits and temporary failures
 

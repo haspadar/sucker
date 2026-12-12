@@ -194,11 +194,6 @@ func (o *Operation) validate() error {
 			if o.RetryPolicy != nil && o.RetryPolicy.ReadOnlyPost {
 				return fmt.Errorf("tls_fingerprint cannot be combined with read_only_post")
 			}
-			for i := range o.Requests {
-				if o.Requests[i].Cloudflare {
-					return fmt.Errorf("tls_fingerprint cannot be combined with cloudflare")
-				}
-			}
 		}
 		if len(o.Steps) > 0 || (o.Result != nil && *o.Result != (ResultSelection{})) {
 			return fmt.Errorf("plain does not accept steps or result")
