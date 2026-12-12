@@ -18,6 +18,6 @@ The option preserves arbitrary bytes, including invalid UTF-8. It applies to the
 
 ## Parallel file downloads
 
-Run `go run . serve` for the default 20 operations per source host, or `go run . serve --host-concurrency 8` for an explicit limit. With Compose, use `docker compose up --build -d` for the default or `HOBOT_HOST_CONCURRENCY=8 docker compose up --build -d` for an explicit limit.
+Run `go run ./cmd/hobot serve` for the default 20 operations per source host, or `go run ./cmd/hobot serve --host-concurrency 8` for an explicit limit. With Compose, use `docker compose up --build -d` for the default or `HOBOT_HOST_CONCURRENCY=8 docker compose up --build -d` for an explicit limit.
 
 Clients may send concurrent plain file operations with `body_encoding: "base64"`. Plain and browser share the configured host slots, including operations waiting to start. Starts remain spaced by 250 ms per host; each other host has independent slots and pacing. A full host returns service HTTP 503 with `error`, so check that before decoding the file. Chromium defaults to one active scenario. See [browser and global limits](../proxy-routing/) to configure concurrency. Chains reserve every listed source host for the full operation; redirects and page subresources do not acquire extra slots.

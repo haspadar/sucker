@@ -18,5 +18,5 @@ Use the [single-result request](response-body-request.json) to return the raw ca
 Check the click-and-capture behavior locally against the browser integration fixture:
 
 ```sh
-HOBOT_REQUIRE_CHROME=1 go test -v -run '^TestBrowserRunsClickAndReturnsAjaxBody$' .
+HOBOT_REQUIRE_CHROME=1 go test -v -run '^TestBrowserRunsClickAndReturnsAjaxBody$' ./internal/hobot
 ```

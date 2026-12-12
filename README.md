@@ -28,7 +28,7 @@ HOBOT_HOST_CONCURRENCY=8 docker compose up --build -d
 
 ## Configuration
 
-Shipped configurable defaults live in [`defaults.json`](defaults.json), embedded in the standalone binary. Use one optional partial `--config` override; explicitly supplied flags win. Serve and diagnose use the same `request_defaults`, while Operation fields express the caller's own requirements. See [configuration scope, precedence, API value semantics and the executable local example](examples/configuration/)
+Shipped configurable defaults live in [`defaults.json`](internal/hobot/defaults.json), embedded in the standalone binary. Use one optional partial `--config` override; explicitly supplied flags win. Serve and diagnose use the same `request_defaults`, while Operation fields express the caller's own requirements. See [configuration scope, precedence, API value semantics and the executable local example](examples/configuration/)
 
 ```sh
 hobot serve --config examples/configuration/override.json --timeout-ms 4000 --print-config
@@ -53,7 +53,7 @@ The response is JSON with the upstream status, headers, and body. For example, i
 ```
 
 For a reproducible browser example, use the included local page, which contains
-an `h1`. With a native Hobot (`go run . serve`), start its fixture in another
+an `h1`. With a native Hobot (`go run ./cmd/hobot serve`), start its fixture in another
 terminal:
 
 ```sh
@@ -93,18 +93,18 @@ For Compose, use `docker compose logs -f hobot` to follow logs and `docker compo
 
 ## Run from source
 
-With Go 1.27.5 installed, run `go run . serve`. Install Chrome or Chromium to use browser mode. For a visible browser window during local debugging, run `go run . serve --headed`.
+With Go 1.27.5 installed, run `go run ./cmd/hobot serve`. Install Chrome or Chromium to use browser mode. For a visible browser window during local debugging, run `go run ./cmd/hobot serve --headed`.
 
 Start with the default limit or an explicit positive integer:
 
 ```sh
-go run . serve
-go run . serve --host-concurrency 8
+go run ./cmd/hobot serve
+go run ./cmd/hobot serve --host-concurrency 8
 ```
 
 For `docker run`, append `serve --addr 0.0.0.0:3030 --allow-wildcard --host-concurrency 8` after the image name. Zero, negative and non-integer limits fail startup. Slots include operations waiting for their paced start; exhaustion immediately returns service HTTP 503 with an `error` field. Chromium defaults to one simultaneous scenario.
 
-The standalone command `go run . fetch <url>` makes a direct GET and writes the response body to stdout.
+The standalone command `go run ./cmd/hobot fetch <url>` makes a direct GET and writes the response body to stdout. Install the binary from a checkout with `go install ./cmd/hobot` or from GitHub with `go install github.com/haspadar/hobot/cmd/hobot@latest`.
 
 <a id="recipes"></a>
 <a id="set-request-headers"></a>
@@ -186,7 +186,7 @@ For files or other arbitrary bytes, set `body_encoding` to `base64` on a plain o
 
 The single result includes `"body_encoding":"base64"`, and `body` contains standard padded base64. Decode it to recover the exact response bytes, including invalid UTF-8. For example, bytes `ff d8 ff` produce `"body":"/9j/"`. The option also applies to the final response of a `requests` chain, upstream HTTP errors, and empty bodies. The final plain/base64 response defaults to a 100 MiB (104857600 byte) server-side source-body limit, checked before encoding and after Go's automatic HTTP decompression. Chunked responses without Content-Length are bounded too. An oversized body returns service HTTP 502 with only an `error`, never partial base64. HTTP transport decompression otherwise follows Go's normal behavior.
 
-Configure the byte limit with `go run . serve --plain-base64-limit 104857600`, or `HOBOT_PLAIN_BASE64_LIMIT=104857600 docker compose up --build -d`. For `docker run`, append `serve --addr 0.0.0.0:3030 --allow-wildcard --plain-base64-limit 104857600` after the image name. It must be a positive integer below MaxInt64; invalid values fail startup. API callers cannot set or raise this limit. Intermediate chain responses and ordinary text responses keep their 4 MiB limit; JSON extraction and browser limits are unchanged.
+Configure the byte limit with `go run ./cmd/hobot serve --plain-base64-limit 104857600`, or `HOBOT_PLAIN_BASE64_LIMIT=104857600 docker compose up --build -d`. For `docker run`, append `serve --addr 0.0.0.0:3030 --allow-wildcard --plain-base64-limit 104857600` after the image name. It must be a positive integer below MaxInt64; invalid values fail startup. API callers cannot set or raise this limit. Intermediate chain responses and ordinary text responses keep their 4 MiB limit; JSON extraction and browser limits are unchanged.
 
 Base64 uses `4 * ceil(bytes / 3)` characters, about 4/3 of the source size: 100 MiB becomes 139810136 characters (about 133.33 MiB), plus the JSON envelope. Size client response buffers and reverse-proxy limits accordingly. Bodies are buffered before encoding and JSON serialization, so peak process memory is higher than source plus encoded size, including transient read/encoding buffers and garbage collection. Twenty simultaneous 100 MiB bodies alone total 1.95 GiB raw plus 2.60 GiB encoded; temporary copies and JSON buffers can take the process well above 4.56 GiB. The existing per-host default of 20 is not a global memory budget: other hosts have independent slots, and serialization may outlive a host slot. Use the existing `--host-concurrency` / `HOBOT_HOST_CONCURRENCY` and caller concurrency controls to fit available memory; the 100 MiB default does not guarantee twenty maximum-sized downloads fit a small machine.
 
@@ -417,7 +417,7 @@ A plain request can solve Cloudflare before fetching: set `"cloudflare": true` o
 The solver is off unless the service is started with its address:
 
 ```sh
-go run . serve --flare-solverr http://127.0.0.1:8191
+go run ./cmd/hobot serve --flare-solverr http://127.0.0.1:8191
 ```
 
 Three flags tune the solving:
@@ -435,7 +435,7 @@ A solve can take its full per-attempt timeout and retries need room, so a Cloudf
 The default bind is `127.0.0.1:3030`. The API has no authentication. To listen on another interface, replace the documentation-only address below with a trusted interface's IP:
 
 ```sh
-go run . serve --addr 192.0.2.10:3030
+go run ./cmd/hobot serve --addr 192.0.2.10:3030
 ```
 
 Unspecified addresses require an explicit `--allow-wildcard` flag. The image uses it to accept traffic on the container interface; the Compose port mapping restricts host access to loopback. For container-to-container calls, attach only trusted services to the network. The API can make outbound requests on behalf of callers, so keep it off public and untrusted networks.
@@ -458,7 +458,7 @@ Run the project checks with:
 make check
 ```
 
-This verifies formatting, lint, build, static analysis, and tests with the race detector and randomized test order; it also reports coverage. The first run installs golangci-lint 2.16.0 under `.tools/` and needs network access for the tool and Go dependencies. Browser tests use Chrome/Chromium when available and skip if none is found. To require browser integration tests locally:
+This verifies Go source placement, formatting, lint, build, static analysis, and tests with the race detector and randomized test order; it also reports coverage. The first run installs golangci-lint 2.16.0 under `.tools/` and needs network access for the tool and Go dependencies. Browser tests use Chrome/Chromium when available and skip if none is found. To require browser integration tests locally:
 
 ```sh
 HOBOT_REQUIRE_CHROME=1 make check
@@ -472,4 +472,6 @@ CI also checks reachable Go vulnerabilities with `govulncheck` and scans new com
 
 ## Architecture
 
-`FetchHandler` validates each operation and applies its deadline. The `Fetcher` interface connects it to the plain HTTP and Chromium implementations. Contract tests use a fake fetcher; browser integration tests exercise Chromium. The components currently live in one Go package.
+`FetchHandler` validates each operation and applies its deadline. The `Fetcher` interface connects it to the plain HTTP and Chromium implementations. Contract tests use a fake fetcher; browser integration tests exercise Chromium. Hobot builds from `./cmd/hobot`. Its CLI entry point stays in `cmd/hobot/main.go`, fetch and diagnostic implementation lives in `internal/hobot`, and the independent JSON Pointer parser lives in `internal/jsonpointer`. Keep tests alongside their package and runnable Go recipes in `examples/<recipe>/`.
+
+`go run ./cmd/check-go-layout`, also run by `make check`, checks tracked and non-ignored untracked Go files and reports files outside those source locations. The checker itself lives in `cmd/check-go-layout` and reads package declarations regardless of build tags. Command and example directories use `package main`. Implementation packages under `internal/` use named, importable packages.

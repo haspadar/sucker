@@ -1,9 +1,9 @@
 # Configuration defaults and operation overrides
 
-[`defaults.json`](../../defaults.json) is the canonical shipped source. It is embedded in the binary; changing a checkout's file requires rebuilding. Supply one optional `--config` with only the values the administrator wants to override. Do not copy the full shipped file
+[`defaults.json`](../../internal/hobot/defaults.json) is the canonical shipped source. It is embedded in the binary; changing a checkout's file requires rebuilding. Supply one optional `--config` with only the values the administrator wants to override. Do not copy the full shipped file
 
 ```sh
-go build -o /tmp/hobot .
+go build -o /tmp/hobot ./cmd/hobot
 /tmp/hobot serve --config examples/configuration/override.json --timeout-ms 4000 --print-config
 go run ./examples/configuration -hobot /tmp/hobot
 ```

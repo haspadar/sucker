@@ -3,7 +3,7 @@
 Start the native server from the repository root in one terminal:
 
 ```sh
-go run . serve --addr 127.0.0.1:3030
+go run ./cmd/hobot serve --addr 127.0.0.1:3030
 ```
 
 In another terminal, run:

@@ -30,7 +30,7 @@ The local regression creates its own HTTP servers and requires no donor or
 external site:
 
 ```sh
-go test -race -shuffle=on -run '^TestRedirectRetry' .
+go test -race -shuffle=on -run '^TestRedirectRetry' ./internal/hobot
 ```
 
 It covers 127.0.0.1 to localhost recovery from 429/503, capacity-one cycles,

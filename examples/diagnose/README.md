@@ -3,7 +3,7 @@
 Build the native CLI and run a complete example against a stable local page. Chromium must be installed. The example creates an ephemeral loopback server and adjusts the [plan](plan.json) to its port; no external source is contacted
 
 ```sh
-go build -o /tmp/hobot .
+go build -o /tmp/hobot ./cmd/hobot
 go run ./examples/diagnose -hobot /tmp/hobot -output /tmp/fixture-operation.json
 ```
 
